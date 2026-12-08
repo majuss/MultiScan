@@ -670,7 +670,16 @@ class _ScanPageState extends State<ScanPage> {
             !host.sources.every((s) => s.startsWith('ICMP')));
     if (!hasUsefulData) return;
 
-    final idxByIp = _hosts.indexWhere((h) => h.ipv4 == host.ipv4);
+    var idxByIp = _hosts.indexWhere((h) => h.ipv4 == host.ipv4);
+    if (idxByIp == -1 && host.macAddress != null && host.macAddress!.isNotEmpty) {
+      final mac = host.macAddress!.toLowerCase();
+      idxByIp = _hosts.indexWhere(
+        (h) => h.macAddress != null && h.macAddress!.toLowerCase() == mac,
+      );
+    }
+    if (idxByIp == -1 && host.ipv6 != null && host.ipv6!.isNotEmpty) {
+      idxByIp = _hosts.indexWhere((h) => h.ipv6 == host.ipv6);
+    }
     if (idxByIp == -1) {
       _hosts.add(host);
     } else {

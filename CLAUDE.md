@@ -21,6 +21,17 @@ Targets: Android, iOS, macOS, Linux, Windows.
 - `lib/src/models.dart` — DiscoveredHost data model
 - `lib/src/oui_lookup.dart` — MAC vendor lookup from oui.csv
 
+## Native rewrite (in progress)
+The Flutter app is being replaced by fully native apps per platform: macOS and iOS (Swift/SwiftUI) and Android (Kotlin/Compose) are done, Windows and Linux follow.
+- `native/apple/MultiScanKit/` — Swift package with the scan engine shared by both Apple apps, `multiscan-cli` (`--mobile` runs the iOS profile) and Swift Testing tests (`swift test`)
+- `native/apple/project.yml` — XcodeGen spec with `MultiScan-macOS` and `MultiScan-iOS`; the `.xcodeproj` is generated (`xcodegen generate`) and git-ignored
+- `native/apple/Shared/` — ScanModel, settings and logo used by both apps; `macOS/` and `iOS/` hold the platform UIs
+- See `native/apple/README.md` for the file map, build commands, iOS restrictions and differences from the Dart implementation
+- `native/android/` — Gradle project: `core` (Kotlin/JVM engine ported from the Swift engine, JUnit tests), `app` (Compose UI), `cli` (engine on a desktop JVM for testing against a real LAN); see `native/android/README.md`
+- Engine changes should land in both the Swift and the Kotlin engine; they share flow, merge rules and fixes
+- Android builds need `JAVA_HOME=/opt/homebrew/opt/openjdk@21`
+- Swift 6 language mode with strict concurrency; shared mutable state uses `Locked` / actors
+
 ## Build & Run
 ```bash
 flutter run -d macos

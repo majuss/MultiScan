@@ -119,3 +119,17 @@ app.*.symbols
 !/dev/ci/**/Gemfile.lock
 
 .DS_Store
+# Native Apple apps (native/apple)
+native/apple/MultiScanKit/.build/
+native/apple/MultiScanKit/.swiftpm/
+native/apple/MultiScan.xcodeproj/
+
+# Native Android app (native/android)
+native/android/.gradle/
+native/android/.kotlin/
+native/android/build/
+native/android/*/build/
+native/android/local.properties
+!native/android/gradlew
+!native/android/gradlew.bat
+!native/android/gradle/wrapper/gradle-wrapper.jar

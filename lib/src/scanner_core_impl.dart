@@ -3952,10 +3952,13 @@ mixin _LanScannerCoreImpl on _LanScannerCoreBase {
     _debug('merging ${ndp.length} NDP entries into ${hosts.length} hosts');
     final byMac = <String, List<NdpEntry>>{};
     for (final entry in ndp) {
-      byMac.putIfAbsent(entry.mac.toLowerCase(), () => []).add(entry);
+      final mac = entry.mac.toLowerCase();
+      if (mac.isEmpty) continue;
+      byMac.putIfAbsent(mac, () => []).add(entry);
     }
 
-    final unmatched = <NdpEntry>{...ndp};
+    final matchedMacs = <String>{};
+    final matchedEntries = <NdpEntry>{};
 
     for (var i = 0; i < hosts.length; i++) {
       final host = hosts[i];
@@ -3963,12 +3966,13 @@ mixin _LanScannerCoreImpl on _LanScannerCoreBase {
       if (mac.isEmpty) continue;
       final matches = byMac[mac];
       if (matches == null || matches.isEmpty) continue;
+      matchedMacs.add(mac);
       final firstMatch = matches.firstWhere(
         (m) => m.ipv6.isNotEmpty,
         orElse: () => matches.first,
       );
       final ipv6 = firstMatch.ipv6;
-      unmatched.remove(firstMatch);
+      matchedEntries.addAll(matches);
       if (ipv6.isEmpty) continue;
       if (host.ipv6 == ipv6 && host.sources.contains('NDP')) continue;
       final updated = host.copyWith(
@@ -3981,6 +3985,37 @@ mixin _LanScannerCoreImpl on _LanScannerCoreBase {
       _debug('merged IPv6 $ipv6 into host ${host.ipv4} via MAC $mac');
     }
 
+    // Also match by IPv6 address for hosts that already have IPv6 set.
+    final byIpv6 = <String, int>{};
+    for (var i = 0; i < hosts.length; i++) {
+      final v6 = hosts[i].ipv6;
+      if (v6 != null && v6.isNotEmpty) byIpv6[v6] = i;
+    }
+
+    final unmatched = <NdpEntry>[];
+    for (final entry in ndp) {
+      if (matchedEntries.contains(entry)) continue;
+      if (entry.ipv6.isNotEmpty && byIpv6.containsKey(entry.ipv6)) {
+        final idx = byIpv6[entry.ipv6]!;
+        final host = hosts[idx];
+        final mac = _normalizeMac(entry.mac);
+        if (mac != null && host.macAddress == null) {
+          final vendor = await _ouiLookup.vendorForMac(mac);
+          final updated = host.copyWith(
+            macAddress: mac,
+            vendor: vendor ?? host.vendor,
+            sources: {...host.sources, 'NDP'},
+          );
+          hosts[idx] = updated;
+          onHost?.call(updated);
+        }
+        continue;
+      }
+      final entryMac = entry.mac.toLowerCase();
+      if (entryMac.isNotEmpty && matchedMacs.contains(entryMac)) continue;
+      unmatched.add(entry);
+    }
+
     // Add IPv6-only neighbors that were not matched to existing hosts.
     for (final entry in unmatched) {
       final ipv6 = entry.ipv6;
@@ -3988,7 +4023,7 @@ mixin _LanScannerCoreImpl on _LanScannerCoreBase {
       final mac = _normalizeMac(entry.mac);
       final vendor = mac != null ? await _ouiLookup.vendorForMac(mac) : null;
       final newHost = DiscoveredHost(
-        ipv4: ipv6, // displayed in IPv4 column for IPv6-only discovery
+        ipv4: ipv6,
         ipv6: ipv6,
         macAddress: mac,
         vendor: vendor,
